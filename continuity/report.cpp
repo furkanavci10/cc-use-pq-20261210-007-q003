@@ -81,11 +81,14 @@ std::string inspect_report(std::string content, const std::string& probe) {
         std::istringstream row(line);
         std::string group, name;
         row >> group;
-        if (group == "scenario" || group == "progress" || group == "energy" || group == "outcome") {
+        if (group == "scenario" || group == "progress" || group == "energy" || group == "outcome" ||
+            group == "grid" || group == "remap-energy") {
             result << line << '\n';
             continue;
         }
-        if ((group == "reading" || group == "probe") && row >> name && name == probe) {
+        if ((group == "reading" || group == "probe" || group == "handoff-probe" ||
+                group == "exposure-split") &&
+            row >> name && name == probe) {
             result << line << '\n';
             if (group == "probe") matched = true;
         }

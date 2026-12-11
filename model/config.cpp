@@ -136,6 +136,17 @@ void validate(const Config& c) {
         require(p.x < c.nx && p.y < c.ny && between(p.threshold, -200, 1000) &&
             between(p.limit, 0, 1e16), "invalid probe coordinates or thresholds");
     }
+    if (c.has_refine) {
+        const auto& r = c.refine;
+        require(r.x0 < r.x1 && r.x1 <= c.nx && r.y0 < r.y1 && r.y1 <= c.ny,
+            "invalid refine rectangle");
+        require(r.factor >= 2 && r.factor <= max_refine_factor, "invalid refine factor");
+        const std::size_t coarse_patch = (r.x1 - r.x0) * (r.y1 - r.y0);
+        require(coarse_patch <= c.nx * c.ny, "refine patch outside grid");
+        const std::size_t refined_cells =
+            c.nx * c.ny - coarse_patch + coarse_patch * r.factor * r.factor;
+        require(refined_cells <= max_cells * 2, "refined mesh exceeds model limits");
+    }
 }
 
 Config parse_config(std::istream& stream) {
@@ -188,6 +199,12 @@ Config parse_config(std::istream& stream) {
                 Probe probe{};
                 read(row, probe.name, probe.x, probe.y, probe.threshold, probe.limit);
                 config.probes.push_back(probe);
+            } else if (tag == "refine") {
+                require(!config.has_refine, "duplicate refine");
+                RefineSpec refine{};
+                read(row, refine.x0, refine.x1, refine.y0, refine.y1, refine.factor);
+                config.refine = refine;
+                config.has_refine = true;
             } else {
                 throw std::runtime_error("unknown record: " + tag);
             }
@@ -230,6 +247,10 @@ std::string canonical_config(const Config& c) {
     }
     for (const auto& p : c.probes) {
         out << "probe " << p.name << ' ' << p.x << ' ' << p.y << ' ' << p.threshold << ' ' << p.limit << '\n';
+    }
+    if (c.has_refine) {
+        out << "refine " << c.refine.x0 << ' ' << c.refine.x1 << ' ' << c.refine.y0 << ' '
+            << c.refine.y1 << ' ' << c.refine.factor << '\n';
     }
     return out.str();
 }

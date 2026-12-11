@@ -3,6 +3,8 @@
 #include "continuity/report.hpp"
 #include "evidence/field-review.hpp"
 #include "evidence/survey.hpp"
+#include "thermal/local/continue.hpp"
+#include "thermal/local/local-report.hpp"
 #include <algorithm>
 #include <charconv>
 #include <cmath>
@@ -22,7 +24,10 @@ void usage(std::ostream& out) {
         << "thermal-handoff verify <scenario> <report>\n"
         << "thermal-handoff measure <scenario> <maximum-KiB>\n"
         << "thermal-handoff compare <scenario> <checkpoint> <survey>\n"
-        << "thermal-handoff section <scenario> <checkpoint> <x0> <x1> <y0> <y1> <threshold>\n";
+        << "thermal-handoff section <scenario> <checkpoint> <x0> <x1> <y0> <y1> <threshold>\n"
+        << "thermal-handoff refine <scenario> <checkpoint> <report> [x0 x1 y0 y1 factor]\n"
+        << "thermal-handoff refine-verify <scenario> <checkpoint> <report>\n"
+        << "thermal-handoff refine-measure <scenario> <checkpoint> [x0 x1 y0 y1 factor] <maximum-KiB>\n";
 }
 
 std::size_t cardinal(const std::string& text, bool zero_allowed = false) {
@@ -34,6 +39,25 @@ std::size_t cardinal(const std::string& text, bool zero_allowed = false) {
     return result;
 }
 
+RefineRegion region_from_args(const std::vector<std::string>& args, std::size_t offset) {
+    RefineRegion region;
+    region.x0 = cardinal(args[offset], true);
+    region.x1 = cardinal(args[offset + 1]);
+    region.y0 = cardinal(args[offset + 2], true);
+    region.y1 = cardinal(args[offset + 3]);
+    region.factor = cardinal(args[offset + 4]);
+    return region;
+}
+
+RefineRegion resolve_region(const Config& config, const std::vector<std::string>& args,
+    bool explicit_region) {
+    if (explicit_region) return region_from_args(args, 4);
+    if (!config.has_refine) {
+        throw std::runtime_error("refine needs an explicit x0 x1 y0 y1 factor or a refine record");
+    }
+    return region_from_spec(config.refine);
+}
+
 int process(const std::vector<std::string>& args) {
     const auto& command = args.front();
     if (command == "inspect" && args.size() == 3) {
@@ -43,6 +67,12 @@ int process(const std::vector<std::string>& args) {
     if (command == "verify" && args.size() == 3) {
         verify_report(args[2], load_config(args[1]));
         std::cout << "verified\n";
+        return 0;
+    }
+    if (command == "refine-verify" && args.size() == 4) {
+        const auto config = load_config(args[1]);
+        verify_local_report(args[3], config, args[2]);
+        std::cout << "verified-local\n";
         return 0;
     }
     if (command == "compare" && args.size() == 4) {
@@ -60,6 +90,38 @@ int process(const std::vector<std::string>& args) {
         const double threshold = std::stod(args[7], &parsed);
         if (parsed != args[7].size()) throw std::runtime_error("invalid section threshold");
         std::cout << format_section(config, run, inspect_section(config, run, section, threshold));
+        return 0;
+    }
+    if (command == "refine" && (args.size() == 4 || args.size() == 9)) {
+        const auto config = load_config(args[1]);
+        const auto checkpoint = load_checkpoint(args[2], config);
+        const auto region = resolve_region(config, args, args.size() == 9);
+        const auto local = continue_refined(config, region, checkpoint);
+        save_local_report(args[3], config, checkpoint, local);
+        const auto rss = peak_rss_kib();
+        std::cout << "refine report stages=" << local.completed << " steps=" << local.steps
+            << " handoff=" << local.handoff << " cells=" << local.field.size()
+            << " fine_cells=" << local.fine_cells << " interface_links=" << local.interface_links
+            << " factor=" << region.factor << " peak_rss_kib=" << rss << '\n';
+        return 0;
+    }
+    if (command == "refine-measure" && (args.size() == 4 || args.size() == 9)) {
+        const auto config = load_config(args[1]);
+        const auto checkpoint = load_checkpoint(args[2], config);
+        const RefineRegion region = args.size() == 9 ? region_from_args(args, 3)
+                                                     : resolve_region(config, args, false);
+        const auto maximum = cardinal(args[args.size() - 1]);
+        const auto local = continue_refined(config, region, checkpoint);
+        const auto report = make_local_report(config, checkpoint, local);
+        const auto rss = peak_rss_kib();
+        const auto& ledger = local.history.back();
+        std::cout << "peak_rss_kib=" << rss << " limit_kib=" << maximum
+            << " stages=" << local.completed << " steps=" << local.steps
+            << " handoff=" << local.handoff << " cells=" << local.field.size()
+            << " fine_cells=" << local.fine_cells << " interface_links=" << local.interface_links
+            << " factor=" << region.factor << " report_bytes=" << report.size()
+            << " residual=" << balance_residual(ledger) << '\n';
+        if (rss > maximum) throw std::runtime_error("measured refined peak RSS exceeds budget");
         return 0;
     }
     const bool direct = command == "run" && args.size() == 3;

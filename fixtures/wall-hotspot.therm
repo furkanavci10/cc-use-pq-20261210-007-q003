@@ -1,0 +1,23 @@
+THERMAL 1
+# 大型箱体基础截面 448x352（物理 1.4 m x 1.1 m，方形粗格 3.125 mm）。
+# 西侧薄壁条带仅 12 个粗格宽（面积占比 12/448 = 2.68%，小于八分之一），
+# 贴壁探针 wall-hot 位于条带内的局部热点材料块（0..8 x, 176..192 y）。
+# 第一班在 stage prewarm 结束处保存粗网格检查点；第二班用 refine 记录把整条
+# 薄壁按 factor 2 局部加密后续算。独立细网格参考由 tools/ref_reference.cpp 给出。
+grid 448 352 1.4 1.1
+clock 0.05 400000
+material shell 0.20 0.16 50000
+material pocket 0.55 0.45 32000
+material body 1.10 0.85 64000
+block 0 12 0 176 shell 4
+block 0 8 176 192 pocket 6
+block 8 12 176 192 shell 4
+block 0 12 192 352 shell 4
+block 12 448 0 352 body 4
+refine 0 12 0 352 2
+stage prewarm 30 0 film 18 20 insulated insulated insulated
+stage event 48 0 fixed 60 fixed 8 film 10 12 insulated
+stage cool 80 0 film 6 25 fixed 8 film 10 12 insulated
+probe wall-hot 0 184 10 2
+probe wall-shell 0 300 8 0.5
+probe core 220 180 8 1

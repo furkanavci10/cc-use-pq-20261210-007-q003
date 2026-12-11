@@ -44,6 +44,11 @@ struct Probe {
     double limit;
 };
 
+struct RefineSpec {
+    std::size_t x0 = 0, x1 = 0, y0 = 0, y1 = 0;
+    std::size_t factor = 2;
+};
+
 struct Config {
     std::size_t nx = 0, ny = 0;
     double width = 0, height = 0, max_step = 0;
@@ -52,6 +57,8 @@ struct Config {
     std::vector<Block> blocks;
     std::vector<Stage> stages;
     std::vector<Probe> probes;
+    bool has_refine = false;
+    RefineSpec refine;
 
     std::size_t cell(std::size_t x, std::size_t y) const;
     double dx() const;
@@ -62,6 +69,7 @@ struct Config {
 constexpr std::size_t max_cells = 262144;
 constexpr std::size_t max_stages = 128;
 constexpr std::size_t max_probes = 64;
+constexpr std::size_t max_refine_factor = 8;
 
 const char* name_of(Face face);
 void validate(const Config& config);

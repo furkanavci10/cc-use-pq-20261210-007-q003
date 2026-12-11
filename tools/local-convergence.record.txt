@@ -1,0 +1,7 @@
+local-refinement convergence check for probe 'wall-hot'
+reference full peak=57.2851053614 K  above=66.800782 s  excess=1216.009037 K.s
+reference post-handoff peak=57.2851053614 K  post above=50.000000 s  post excess=1204.834718
+level    factor  cells     wf_peak_K      err_K      post_err_K   wf_excess    excess_rel  
+coarse   coarse  -         57.2836128596  1.493e-03  1.493e-03    1213.848064  1.777e-03   
+r2       r2      170368    57.2854828787  3.775e-04  3.775e-04    1215.586268  3.477e-04   
+r4       r4      221056    57.2847379546  3.674e-04  3.674e-04    1215.973619  2.913e-05   

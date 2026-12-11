@@ -1,0 +1,18 @@
+THERMAL 1
+# Small handoff case with an interior local-refinement patch: all four
+# coarse/fine corners and T-junctions are exercised by the ASan CTest run.
+grid 24 16 0.24 0.16
+clock 0.01 10000
+material wall 0.3 0.25 20000
+material core 0.8 0.6 40000
+block 0 6 0 16 wall 5
+block 6 24 0 4 core 5
+block 6 24 12 16 core 5
+block 6 10 4 12 core 5
+block 10 14 4 12 core 18
+block 14 24 4 12 core 5
+refine 6 14 4 12 2
+stage warm 0.5 0 film 12 20 insulated insulated insulated
+stage cool 1.2 0 film 4 30 insulated fixed 8 insulated
+probe hot 10 8 10 0.01
+probe wall 2 8 8 0.01
